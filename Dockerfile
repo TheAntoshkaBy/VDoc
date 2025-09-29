@@ -9,17 +9,18 @@ RUN npm run build
 # ==== 2) Сборка бэка + встраивание статики ====
 FROM maven:3.9-eclipse-temurin-21 AS be
 WORKDIR /be
-COPY pom.xml .
-RUN mvn -q -DskipTests dependency:go-offline
-COPY backend/src ./src
-RUN rm -rf src/main/resources/static && mkdir -p src/main/resources/static
-COPY --from=fe /fe/build ./src/main/resources/static
-RUN mvn -q -DskipTests package
+COPY pom.xml ./pom.xml
+COPY backend/pom.xml ./backend/pom.xml
+RUN mvn -q -DskipTests -f backend/pom.xml dependency:go-offline
+COPY backend/src ./backend/src
+RUN rm -rf backend/src/main/resources/static && mkdir -p backend/src/main/resources/static
+COPY --from=fe /fe/build ./backend/src/main/resources/static
+RUN mvn -q -DskipTests -f backend/pom.xml package
 
 # ==== 3) Рантайм ====
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-COPY --from=be /be/target/*.jar /app/app.jar
+COPY --from=be /be/backend/target/*.jar /app/app.jar
 EXPOSE 8080
 ENV JAVA_OPTS=""
-CMD ["sh", "-c", "java $JAVA_OPTS -jar /app/app.jar"]
+CMD ["java","-jar","/app/app.jar"]

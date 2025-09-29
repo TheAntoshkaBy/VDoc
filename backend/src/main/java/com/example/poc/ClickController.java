@@ -13,7 +13,7 @@ public class ClickController {
     private static final Logger log = LoggerFactory.getLogger(ClickController.class);
     @GetMapping("/click")
     public ResponseEntity<String> click() {
-        log.info("нажатие произошло");
-        return ResponseEntity.ok("нажатие принято");
+        log.info(System.getenv("HEYGEN_API_KEY"));
+        return ResponseEntity.ok("In logs u will see the key");
     }
 }

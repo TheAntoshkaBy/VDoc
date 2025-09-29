@@ -1,0 +1,9 @@
+**/target
+**/node_modules
+.git
+.idea
+PostmanCollection
+infra
+infra/**
+cdk.out
+**/cdk.out
