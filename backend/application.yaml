@@ -1,4 +1,6 @@
 management:
+  server:
+    port: 8080
   endpoints:
     web:
       base-path: /actuator      # все эндпоинты будут под /actuator/...
@@ -8,4 +10,5 @@ management:
     health:
       probes:
         enabled: true           # включаем liveness и readiness
-      show-details: never       # не показывать детали (безопаснее)
+      show-details: never
+      # не показывать детали (безопаснее)
