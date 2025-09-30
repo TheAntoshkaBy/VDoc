@@ -6,8 +6,8 @@ const AVATAR_ID = 'Thaddeus_ProfessionalLook2_public'; // ваш avatar_id из 
 
 export default function App() {
   const videoRef = useRef(null);
+  const audioRef = useRef(null);
   const roomRef = useRef(null);
-  const mediaRef = useRef(null);     // общий MediaStream (видео+аудио)
   const [session, setSession] = useState(null); // { session_id, access_token, url, ... }
   const [text, setText] = useState('Hello! This is a minimal test.');
   const [status, setStatus] = useState('');
@@ -30,7 +30,15 @@ export default function App() {
     });
     const t1 = await r1.text(); log('new resp', t1);
     if (!r1.ok) throw new Error(t1);
-    const info = JSON.parse(t1); // { session_id, access_token, url, ... }
+    const parsed1 = JSON.parse(t1);
+    const data1 = parsed1?.data ?? parsed1;
+    const sessionId = data1?.session_id;
+    let lkUrl = data1?.url;
+    const lkToken = data1?.access_token;
+    if (lkUrl && !/^wss?:\/\//i.test(lkUrl) && !/^https?:\/\//i.test(lkUrl)) lkUrl = 'wss://' + lkUrl;
+    log('parsed new →', { sessionId, lkUrl, hasToken: !!lkToken });
+    if (!sessionId || !lkUrl || !lkToken) throw new Error('streaming.new: missing session_id/url/access_token');
+
 
     // 2) streaming.start
     setStatus('starting stream…'); log('START…');
@@ -38,30 +46,30 @@ export default function App() {
     const r2 = await fetch(`${API_BASE}/api/heygen/session/start`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId: info.data.session_id })
+      body: JSON.stringify({ sessionId })
     });
     const t2 = await r2.text(); log('start resp', t2);
     if (!r2.ok) throw new Error(t2);
 
     // 3) LiveKit connect
     const room = new Room();
-    mediaRef.current = new MediaStream();
 
     const attachTrack = (track) => {
-      if (!track?.mediaStreamTrack) return;
-      if (track.kind !== Track.Kind.Video && track.kind !== Track.Kind.Audio) return;
-      // собираем общий stream
-      mediaRef.current.addTrack(track.mediaStreamTrack);
-      if (videoRef.current) {
-        videoRef.current.srcObject = mediaRef.current;
-        videoRef.current.play?.().catch(() => {});
-      }
-    };
+          if (!track) return;
+          if (track.kind === Track.Kind.Video && videoRef.current) {
+            // RemoteVideoTrack
+            try { track.attach(videoRef.current); } catch (e) { log('attach video err', e?.message||e); }
+          }
+          if (track.kind === Track.Kind.Audio && audioRef.current) {
+            // RemoteAudioTrack — вешаем на <audio>
+            try { track.attach(audioRef.current); } catch (e) { log('attach audio err', e?.message||e); }
+          }
+        };
 
     room.on(RoomEvent.TrackSubscribed, (track) => attachTrack(track));
     room.on(RoomEvent.ConnectionStateChanged, (state) => log('LK state', state));
 
-    await room.connect(info.data.url, info.data.access_token);
+    await room.connect(lkUrl, lkToken);
 
     // на случай, если треки уже опубликованы до подписки
     room.remoteParticipants.forEach((p) => {
@@ -75,9 +83,9 @@ export default function App() {
     }
 
     roomRef.current = room;
-    setSession(info.data);
+    setSession({ session_id: sessionId, url: lkUrl, access_token: lkToken });
     setStatus('ready'); log('connected');
-    return info.data;
+    return { session_id: sessionId, url: lkUrl, access_token: lkToken };
   }
 
   // Отправка текста на озвучку
@@ -85,7 +93,11 @@ export default function App() {
     try {
       const s = session?.session_id ? session : await newAndStart();
       setStatus('speaking…'); log('TASK…', text);
-
+    try { await roomRef.current?.startAudio(); } catch (e) { log('startAudio err', e?.message||e); }
+      if (audioRef.current) {
+        audioRef.current.muted = false;
+        await audioRef.current.play().catch(()=>{});
+      }
       const r = await fetch(`${API_BASE}/api/heygen/session/task`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -106,7 +118,6 @@ export default function App() {
     return () => {
       try { roomRef.current?.disconnect?.(); } catch {}
       roomRef.current = null;
-      mediaRef.current = null;
       setSession(null);
     };
   }, []);
@@ -120,6 +131,7 @@ export default function App() {
             muted
             style={{ width: 720, height: 405, background: '#000', borderRadius: 12 }}
         />
+        <audio ref={audioRef} autoPlay controls style={{ display:'none' }} />
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           <input
               value={text}
