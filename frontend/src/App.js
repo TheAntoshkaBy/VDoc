@@ -23,14 +23,15 @@ export default function App() {
     setStatus('creating session…'); log('NEW…');
 
     // 1) streaming.new (v2)
-    const r1 = await fetch(`${API_BASE}/api/heygen/session/new`, {
+    const sessionCreationResponse = await fetch(`${API_BASE}/api/heygen/session/new`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ avatarId: AVATAR_ID, quality: 'medium' })
     });
-    const t1 = await r1.text(); log('new resp', t1);
-    if (!r1.ok) throw new Error(t1);
-    const parsed1 = JSON.parse(t1);
+    const sessionCreationResponseInText = await sessionCreationResponse.text();
+    log('Session Creation Response', sessionCreationResponseInText);
+    if (!sessionCreationResponse.ok) throw new Error(sessionCreationResponseInText);
+    const parsed1 = JSON.parse(sessionCreationResponseInText);
     const data1 = parsed1?.data ?? parsed1;
     const sessionId = data1?.session_id;
     let lkUrl = data1?.url;
@@ -39,8 +40,6 @@ export default function App() {
     log('parsed new →', { sessionId, lkUrl, hasToken: !!lkToken });
     if (!sessionId || !lkUrl || !lkToken) throw new Error('streaming.new: missing session_id/url/access_token');
 
-
-    // 2) streaming.start
     setStatus('starting stream…'); log('START…');
 
     const r2 = await fetch(`${API_BASE}/api/heygen/session/start`, {
@@ -88,7 +87,6 @@ export default function App() {
     return { session_id: sessionId, url: lkUrl, access_token: lkToken };
   }
 
-  // Отправка текста на озвучку
   async function speak() {
     try {
       const s = session?.session_id ? session : await newAndStart();

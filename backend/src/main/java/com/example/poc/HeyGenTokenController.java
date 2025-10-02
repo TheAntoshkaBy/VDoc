@@ -22,7 +22,7 @@ public class HeyGenTokenController {
         log.info("API KEY: " + apiKey);
         this.http = WebClient.builder()
                              .baseUrl("https://api.heygen.com")
-                             .defaultHeader("X-Api-Key", apiKey) // важный заголовок для create_token
+                             .defaultHeader("X-Api-Key", apiKey)
                              .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                              .build();
     }

@@ -9,5 +9,4 @@ public class VDocApp {
     public static void main(String[] args) {
         SpringApplication.run(VDocApp.class, args);
     }
-
 }
