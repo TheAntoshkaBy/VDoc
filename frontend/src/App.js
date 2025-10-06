@@ -18,7 +18,6 @@ export default function App() {
           [...p, a.map(x => (typeof x === 'object' ? JSON.stringify(x) : String(x))).join(' ')].slice(-200)
       );
 
-  // Подключение LiveKit и старт сессии
   async function newAndStart() {
     setStatus('creating session…'); log('NEW…');
 
@@ -91,7 +90,13 @@ export default function App() {
     try {
       const s = session?.session_id ? session : await newAndStart();
       setStatus('speaking…'); log('TASK…', text);
-    try { await roomRef.current?.startAudio(); } catch (e) { log('startAudio err', e?.message||e); }
+    try {
+      await roomRef.current?.startAudio();
+    } catch (e)
+    {
+      log('startAudio err', e?.message||e);
+    }
+
       if (audioRef.current) {
         audioRef.current.muted = false;
         await audioRef.current.play().catch(()=>{});
@@ -111,6 +116,23 @@ export default function App() {
     }
   }
 
+  async function startSession() {
+    const currentSession = session?.session_id ? session : await newAndStart();
+  }
+
+  async function stopSession() {
+    const currentSession = session?.session_id ? session : null;
+    if(currentSession !== null) {
+      const sessionId = currentSession.session_id ? currentSession.session_id : null;
+      const sessionStopResponse = await fetch(`${API_BASE}/api/heygen/session/stop`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId })
+      });
+      log('stop resp', sessionStopResponse);
+      setSession(null);
+    }
+  }
   // Чистка при размонтировании
   useEffect(() => {
     return () => {
@@ -138,6 +160,8 @@ export default function App() {
               placeholder="Type text to speak…"
           />
           <button onClick={speak}>Speak</button>
+          <button onClick={startSession}>Start Session</button>
+          <button onClick={stopSession}>Finish Session</button>
         </div>
         <div style={{ marginTop: 6, fontFamily: 'monospace' }}>status: {status}</div>
         <pre
