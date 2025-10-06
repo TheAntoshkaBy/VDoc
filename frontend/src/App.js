@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { Room, RoomEvent, Track } from 'livekit-client';
 
-const API_BASE = 'http://localhost:8080';
+const API_BASE = process.env.REACT_APP_API_BASE || '';
 const AVATAR_ID = 'Thaddeus_ProfessionalLook2_public'; // ваш avatar_id из /v1/avatars
 
 export default function App() {
@@ -22,7 +22,6 @@ export default function App() {
   async function newAndStart() {
     setStatus('creating session…'); log('NEW…');
 
-    // 1) streaming.new (v2)
     const sessionCreationResponse = await fetch(`${API_BASE}/api/heygen/session/new`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -31,24 +30,25 @@ export default function App() {
     const sessionCreationResponseInText = await sessionCreationResponse.text();
     log('Session Creation Response', sessionCreationResponseInText);
     if (!sessionCreationResponse.ok) throw new Error(sessionCreationResponseInText);
-    const parsed1 = JSON.parse(sessionCreationResponseInText);
-    const data1 = parsed1?.data ?? parsed1;
-    const sessionId = data1?.session_id;
-    let lkUrl = data1?.url;
-    const lkToken = data1?.access_token;
-    if (lkUrl && !/^wss?:\/\//i.test(lkUrl) && !/^https?:\/\//i.test(lkUrl)) lkUrl = 'wss://' + lkUrl;
-    log('parsed new →', { sessionId, lkUrl, hasToken: !!lkToken });
-    if (!sessionId || !lkUrl || !lkToken) throw new Error('streaming.new: missing session_id/url/access_token');
+    const sessionCreationResponseInJson = JSON.parse(sessionCreationResponseInText);
+    const sessionCreationData = sessionCreationResponseInJson?.data ?? sessionCreationResponseInJson;
+    const sessionId = sessionCreationData?.session_id;
+    let liveKitUrl = sessionCreationData?.url;
+    const liveKitToken = sessionCreationData?.access_token;
+    if (liveKitUrl && !/^wss?:\/\//i.test(liveKitUrl) && !/^https?:\/\//i.test(liveKitUrl)) liveKitUrl = 'wss://' + liveKitUrl;
+    log('parsed new →', { sessionId, lkUrl: liveKitUrl, hasToken: !!liveKitToken });
+    if (!sessionId || !liveKitUrl || !liveKitToken) throw new Error('streaming.new: missing session_id/url/access_token');
 
     setStatus('starting stream…'); log('START…');
 
-    const r2 = await fetch(`${API_BASE}/api/heygen/session/start`, {
+    const sessionStartResponse = await fetch(`${API_BASE}/api/heygen/session/start`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sessionId })
     });
-    const t2 = await r2.text(); log('start resp', t2);
-    if (!r2.ok) throw new Error(t2);
+    const sessionStartResponseInText = await sessionStartResponse.text();
+    log('start resp', sessionStartResponseInText);
+    if (!sessionStartResponse.ok) throw new Error(sessionStartResponseInText);
 
     // 3) LiveKit connect
     const room = new Room();
@@ -68,7 +68,7 @@ export default function App() {
     room.on(RoomEvent.TrackSubscribed, (track) => attachTrack(track));
     room.on(RoomEvent.ConnectionStateChanged, (state) => log('LK state', state));
 
-    await room.connect(lkUrl, lkToken);
+    await room.connect(liveKitUrl, liveKitToken);
 
     // на случай, если треки уже опубликованы до подписки
     room.remoteParticipants.forEach((p) => {
@@ -82,9 +82,9 @@ export default function App() {
     }
 
     roomRef.current = room;
-    setSession({ session_id: sessionId, url: lkUrl, access_token: lkToken });
+    setSession({ session_id: sessionId, url: liveKitUrl, access_token: liveKitToken });
     setStatus('ready'); log('connected');
-    return { session_id: sessionId, url: lkUrl, access_token: lkToken };
+    return { session_id: sessionId, url: liveKitUrl, access_token: liveKitToken };
   }
 
   async function speak() {
@@ -96,13 +96,13 @@ export default function App() {
         audioRef.current.muted = false;
         await audioRef.current.play().catch(()=>{});
       }
-      const r = await fetch(`${API_BASE}/api/heygen/session/task`, {
+      const playVideoAndSoundResponse = await fetch(`${API_BASE}/api/heygen/session/task`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sessionId: s.session_id, text, taskType: 'repeat' })
       });
-      const t = await r.text(); log('task resp', t);
-      if (!r.ok) throw new Error(t);
+      const t = await playVideoAndSoundResponse.text(); log('task resp', t);
+      if (!playVideoAndSoundResponse.ok) throw new Error(t);
 
       setStatus('ready');
     } catch (e) {
